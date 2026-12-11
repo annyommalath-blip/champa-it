@@ -49,6 +49,7 @@ export default function AdminProducts() {
   const { user } = useAuth();
   const [products, setProducts] = useState<Product[]>([]);
   const [search, setSearch] = useState("");
+  const [onlyNeedsPhoto, setOnlyNeedsPhoto] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
   const [form, setForm] = useState(emptyProduct);
@@ -159,9 +160,18 @@ export default function AdminProducts() {
     setForm({ ...form, images: form.images.filter((_, idx) => idx !== i) });
   };
 
+  // A listing still needs a real photo when it has none, the grey placeholder,
+  // or an auto-created illustration (stored under the catalog/ folder).
+  const needsPhoto = (p: Product) => {
+    const img = p.images?.[0];
+    return !img || img === "/placeholder.svg" || img.includes("/product-images/catalog/");
+  };
+  const needsPhotoCount = products.filter(needsPhoto).length;
+
   const filtered = products.filter((p) =>
-    p.name.toLowerCase().includes(search.toLowerCase()) ||
-    p.category.toLowerCase().includes(search.toLowerCase())
+    (!onlyNeedsPhoto || needsPhoto(p)) &&
+    (p.name.toLowerCase().includes(search.toLowerCase()) ||
+      p.category.toLowerCase().includes(search.toLowerCase()))
   );
 
   return (
@@ -187,6 +197,15 @@ export default function AdminProducts() {
         />
       </div>
 
+      <div className="flex gap-2">
+        <Button size="sm" variant={onlyNeedsPhoto ? "outline" : "default"} onClick={() => setOnlyNeedsPhoto(false)}>
+          All ({products.length})
+        </Button>
+        <Button size="sm" variant={onlyNeedsPhoto ? "default" : "outline"} onClick={() => setOnlyNeedsPhoto(true)}>
+          Needs real photo ({needsPhotoCount})
+        </Button>
+      </div>
+
       <div className="grid gap-4">
         {filtered.map((p) => (
           <Card key={p.id}>
@@ -200,6 +219,10 @@ export default function AdminProducts() {
                 <p className="font-semibold text-sm truncate">{p.name}</p>
                 <p className="text-xs text-muted-foreground">{p.category}</p>
                 <p className="text-sm font-bold text-primary mt-0.5">{formatMoney(p.price, p.currency)}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Stock: {p.stock_quantity ?? 0}
+                  {needsPhoto(p) && <span className="ml-2 text-amber-700">· Needs real photo</span>}
+                </p>
               </div>
               <span className={`text-xs px-2 py-1 rounded-full ${p.in_stock ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
                 {p.in_stock ? "In Stock" : "Out of Stock"}
